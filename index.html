@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tool Chia Tiền Nhóm</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen p-3 md:p-6 flex justify-center items-start">
+
+    <div class="w-full max-w-lg bg-slate-800 rounded-2xl shadow-2xl p-4 md:p-6 border border-slate-700 space-y-6">
+        <!-- Header -->
+        <div class="text-center border-b border-slate-700 pb-4">
+            <h1 class="text-2xl font-bold text-emerald-400">Chia Tiền Tốc Hành</h1>
+            <p class="text-xs text-slate-400 mt-1">Cấn trừ tự động - Ai chi bao nhiêu nhập hết vào đây</p>
+        </div>
+
+        <!-- Bước 1: Danh sách thành viên -->
+        <div>
+            <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">1. Danh sách người đi</h2>
+            <div class="flex gap-2">
+                <input type="text" id="tenNguoiMoi" placeholder="Nhập tên" 
+                    class="flex-1 bg-slate-700 border border-slate-600 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                <button onclick="themNguoi()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold px-4 rounded-xl transition cursor-pointer">Thêm</button>
+            </div>
+            <div id="dsThanhVien" class="flex flex-wrap gap-2 mt-3">
+                <!-- Render bằng JS -->
+            </div>
+        </div>
+
+        <!-- Bước 2: Nhập các khoản đã chi -->
+        <div>
+            <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">2. Các khoản đã chi</h2>
+            <div class="bg-slate-850 p-3 rounded-xl border border-slate-700 space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Ai trả?</label>
+                        <select id="nguoiChi" class="w-full bg-slate-700 border border-slate-600 rounded-lg p-2 text-white focus:outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Số tiền (VNĐ)</label>
+                        <!-- Đổi sang type="text" và thêm hàm oninput để tự động format dấu chấm -->
+                        <input type="text" id="soTienChi" placeholder="Vd: 150.000" oninput="formatTienKhiNhap(this)" inputmode="numeric"
+                            class="w-full bg-slate-700 border border-slate-600 rounded-lg p-2 text-white font-semibold focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Nội dung chi (Tùy chọn)</label>
+                    <input type="text" id="noiDungChi" placeholder="Vd: Tiền nước, Tiền ăn lẩu..." class="w-full bg-slate-700 border border-slate-600 rounded-lg p-2 text-white focus:outline-none">
+                </div>
+                
+                <!-- Chọn người chịu tiền -->
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Ai cùng chia khoản này? (Mặc định là tất cả)</label>
+                    <div id="dsNguoiHuong" class="flex flex-wrap gap-2 pt-1">
+                        <!-- Sẽ tự động render bằng JS -->
+                    </div>
+                </div>
+
+                <button onclick="themKhoanChi()" class="w-full bg-slate-700 hover:bg-slate-600 border border-slate-600 py-2 rounded-lg font-medium text-sm transition cursor-pointer text-emerald-400">
+                    + Thêm Khoản Chi Này
+                </button>
+            </div>
+
+            <!-- Danh sách các khoản đã thêm -->
+            <div class="mt-3 space-y-2 max-h-40 overflow-y-auto" id="lichSuChi">
+                <!-- Render bằng JS -->
+            </div>
+        </div>
+
+        <!-- Nút Tính Toán -->
+        <button onclick="tinhToanChung()" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-98 text-slate-900 font-bold py-3 rounded-xl text-lg transition cursor-pointer shadow-lg shadow-emerald-500/20">
+            Tính Toán Cấn Trừ
+        </button>
+
+        <!-- KẾT QUẢ -->
+        <div id="ketQuaBox" class="bg-slate-850 border border-emerald-500/30 rounded-xl p-4 space-y-3 hidden">
+            <h2 class="text-emerald-400 font-bold text-center border-b border-slate-700 pb-2">KẾT QUẢ PHÂN CHIA</h2>
+            <div id="thongKeChung" class="text-sm text-slate-300 space-y-1 bg-slate-900 p-2 rounded-lg"></div>
+            
+            <div class="space-y-2">
+                <p class="text-xs font-semibold text-slate-400 uppercase">Đường đi của tiền (Ai chuyển cho ai):</p>
+                <div id="ChiTietChuyenTien" class="space-y-1 text-sm bg-slate-900 p-2 rounded-lg text-emerald-300 font-mono"></div>
+            </div>
+
+            <button onclick="copyKetQua()" class="w-full bg-slate-700 hover:bg-slate-600 text-xs py-2 rounded-lg transition text-slate-300 cursor-pointer">
+                📋 Copy kết quả gửi vào nhóm
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Data gốc
+        let thanhVien = [];
+        let danhSachChi = [];
+
+        // Khởi tạo ban đầu
+        updateGiaoDienThanhVien();
+
+        // --- TÍNH NĂNG MỚI: Tự động thêm dấu chấm khi gõ ---
+        function formatTienKhiNhap(input) {
+            // Xóa hết tất cả ký tự không phải là số
+            let value = input.value.replace(/\D/g, "");
+            
+            if (value === "") {
+                input.value = "";
+                return;
+            }
+            
+            // Định dạng lại chuỗi số thành dạng có dấu chấm phân cách hàng nghìn
+            input.value = new Intl.NumberFormat('vi-VN').format(parseInt(value));
+        }
+
+        // Hàm phụ để chuyển chuỗi định dạng "150.000" về lại số thuần túy 150000 để tính toán
+        function parseTienChuan(chuoiTien) {
+            return parseFloat(chuoiTien.replace(/\./g, "")) || 0;
+        }
+        // ----------------------------------------------------
+
+        function updateGiaoDienThanhVien() {
+            const box = document.getElementById('dsThanhVien');
+            box.innerHTML = thanhVien.map((name, index) => `
+                <span class="inline-flex items-center gap-1 bg-slate-700 px-3 py-1 rounded-full text-sm">
+                    ${name}
+                    <button onclick="xoaNguoi(${index})" class="text-rose-400 font-bold ml-1 hover:text-rose-300 cursor-pointer">×</button>
+                </span>
+            `).join('');
+
+            const select = document.getElementById('nguoiChi');
+            select.innerHTML = thanhVien.map(name => `<option value="${name}">${name}</option>`).join('');
+
+            const dsHuong = document.getElementById('dsNguoiHuong');
+            dsHuong.innerHTML = thanhVien.map(name => `
+                <label class="inline-flex items-center gap-1 bg-slate-800 border border-slate-700 px-2 py-1 rounded-lg text-xs cursor-pointer">
+                    <input type="checkbox" name="nguoiHuongCheck" value="${name}" checked class="rounded accent-emerald-500">
+                    ${name}
+                </label>
+            `).join('');
+        }
+
+        function themNguoi() {
+            const input = document.getElementById('tenNguoiMoi');
+            const name = input.value.trim();
+            if(name && !thanhVien.includes(name)) {
+                thanhVien.push(name);
+                input.value = '';
+                updateGiaoDienThanhVien();
+            }
+        }
+
+        function xoaNguoi(index) {
+            thanhVien.splice(index, 1);
+            updateGiaoDienThanhVien();
+        }
+
+        function themKhoanChi() {
+            const nguoiTra = document.getElementById('nguoiChi').value;
+            // Sử dụng hàm parseTienChuan để lấy số thực tế từ chuỗi có dấu chấm
+            const soTien = parseTienChuan(document.getElementById('soTienChi').value);
+            const noiDung = document.getElementById('noiDungChi').value.trim() || "Chi tiêu chung";
+            
+            const checkboxes = document.querySelectorAll('input[name="nguoiHuongCheck"]:checked');
+            let nguoiChia = [];
+            checkboxes.forEach(cb => nguoiChia.push(cb.value));
+
+            if(soTien <= 0) {
+                alert("Vui lòng nhập số tiền hợp lệ!");
+                return;
+            }
+            if(nguoiChia.length === 0) {
+                alert("Khoản này phải có ít nhất 1 người cùng chia chứ!");
+                return;
+            }
+
+            danhSachChi.push({ nguoiTra, soTien, noiDung, nguoiChia });
+            
+            document.getElementById('soTienChi').value = '';
+            document.getElementById('noiDungChi').value = '';
+
+            renderLichSuChi();
+        }
+
+        function renderLichSuChi() {
+            const box = document.getElementById('lichSuChi');
+            box.innerHTML = danhSachChi.map((item, index) => `
+                <div class="flex justify-between items-center bg-slate-750 p-2 rounded-lg text-xs border border-slate-700">
+                    <div>
+                        <span class="font-bold text-emerald-400">${item.nguoiTra}</span> chi <span class="font-bold text-white">${item.soTien.toLocaleString('vi-VN')}đ</span>: ${item.noiDung}
+                        <p class="text-[10px] text-slate-400">Người chia: ${item.nguoiChia.join(', ')}</p>
+                    </div>
+                    <button onclick="xoaKhoanChi(${index})" class="text-rose-400 font-bold hover:text-rose-300 px-2 cursor-pointer">Xóa</button>
+                </div>
+            `).join('');
+        }
+
+        function xoaKhoanChi(index) {
+            danhSachChi.splice(index, 1);
+            renderLichSuChi();
+        }
+
+        let textKetQuaCopy = "";
+
+        function tinhToanChung() {
+            if(thanhVien.length === 0) return;
+
+            let balances = {};
+            thanhVien.forEach(name => balances[name] = 0);
+
+            let tongTienXài = 0;
+
+            danhSachChi.forEach(khoan => {
+                tongTienXài += khoan.soTien;
+                balances[khoan.nguoiTra] += khoan.soTien;
+                
+                let tienMoiNguoi = khoan.soTien / khoan.nguoiChia.length;
+                khoan.nguoiChia.forEach(name => {
+                    balances[name] -= tienMoiNguoi;
+                });
+            });
+
+            let creditors = [];
+            let debtors = [];
+
+            for (let name in balances) {
+                let bal = Math.round(balances[name]);
+                if (bal > 0) {
+                    creditors.push({ name, amount: bal });
+                } else if (bal < 0) {
+                    debtors.push({ name, amount: -bal });
+                }
+            }
+
+            let transactions = [];
+            let i = 0, j = 0;
+
+            while (i < debtors.length && j < creditors.length) {
+                let debtor = debtors[i];
+                let creditor = creditors[j];
+
+                let amountToTransfer = Math.min(debtor.amount, creditor.amount);
+                
+                transactions.push({
+                    from: debtor.name,
+                    to: creditor.name,
+                    amount: Math.round(amountToTransfer)
+                });
+
+                debtor.amount -= amountToTransfer;
+                creditor.amount -= amountToTransfer;
+
+                if (debtor.amount === 0) i++;
+                if (creditor.amount === 0) j++;
+            }
+
+            document.getElementById('ketQuaBox').classList.remove('hidden');
+            
+            let htmlThongKe = `<p>💰 Tổng thiệt hại cả buổi: <b>${tongTienXài.toLocaleString('vi-VN')} đ</b></p>`;
+            document.getElementById('thongKeChung').innerHTML = htmlThongKe;
+
+            let htmlChuyenTien = "";
+            let textCopy = `📊 KẾT QUẢ CHIA TIỀN\n💰 Tổng cả buổi: ${tongTienXài.toLocaleString('vi-VN')}đ\n-----------------------\n`;
+            
+            if(transactions.length === 0) {
+                htmlChuyenTien = "Hòa nhau! Không ai nợ ai cả.";
+                textCopy += htmlChuyenTien;
+            } else {
+                transactions.forEach(t => {
+                    let dòng = `👉 ${t.from} chuyển cho ${t.to}: ${t.amount.toLocaleString('vi-VN')} đ`;
+                    htmlChuyenTien += `<p>${dòng}</p>`;
+                    textCopy += dòng + "\n";
+                });
+            }
+            
+            document.getElementById('ChiTietChuyenTien').innerHTML = htmlChuyenTien;
+            textKetQuaCopy = textCopy;
+        }
+
+        function copyKetQua() {
+            if(!textKetQuaCopy) return;
+            navigator.clipboard.writeText(textKetQuaCopy);
+            alert("Đã copy kết quả vào khay nhớ tạm! Giờ ông chỉ cần vào nhóm chat dán ra là xong nha.");
+        }
+    </script>
+</body>
+</html>
